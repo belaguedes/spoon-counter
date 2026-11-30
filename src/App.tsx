@@ -286,14 +286,25 @@ function PageShell({
   );
 }
 
-function BudgetCarousel({ completed }: { completed: number }) {
+function BudgetCarousel({
+  completed,
+  budget,
+  used,
+}: {
+  completed: number;
+  budget: number;
+  used: number;
+}) {
   const [slide, setSlide] = useState(0);
+  const available = budget - used; // saldo = orçamento − esforço planejado
+  const isOver = available < 0;
+  const percent = budget > 0 ? Math.min(100, Math.round((used / budget) * 100)) : 0;
   const slides = [
     {
       tone: "budget",
-      eyebrow: "Seu orçamento de hoje",
-      title: "Você ainda tem espaço no seu dia",
-      text: "As atividades planejadas estão usando 3 de 12 colheres.",
+      eyebrow: "Seu orçamento de hoje (v2)",
+      title: isOver ? "Seu planejamento passou do orçamento" : "Você ainda tem espaço no seu dia",
+      text: `As atividades planejadas estão usando ${used} de ${budget} colheres.`,
     },
     {
       tone: "pause",
@@ -337,13 +348,23 @@ function BudgetCarousel({ completed }: { completed: number }) {
         <p>{current.text}</p>
         {slide === 0 && (
           <>
-            <div className="progress">
-              <span style={{ width: "25%" }} />
-            </div>
-            <div className="budget-values">
-              <span>3 usadas</span>
-              <span>9 disponíveis</span>
-            </div>
+            <div
+  className={`progress ${isOver ? "progress--over" : ""}`}
+  role="progressbar"
+  aria-label="Orçamento de hoje"
+  aria-valuemin={0}
+  aria-valuemax={budget}
+  aria-valuenow={Math.min(used, budget)}
+  aria-valuetext={`${used} de ${budget} colheres planejadas`}
+>
+  <span style={{ width: `${percent}%` }} />
+</div>
+<div className="budget-values">
+  <span>{used} planejadas</span>
+  <span>
+    {isOver ? `${Math.abs(available)} acima do orçamento` : `${available} disponíveis`}
+  </span>
+</div>
           </>
         )}
         {slide === 1 && <span className="pause-pill">Pausa sugerida · 15:00</span>}
@@ -406,15 +427,18 @@ function Home({
   tasks,
   setTasks,
   openTask,
+  budget
 }: {
   go: (screen: Screen) => void;
   tasks: Task[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTask: (id: number) => void;
+  budget: number;
 }) {
   const [showInfo, setShowInfo] = useState(true);
   const pending = tasks.filter((task) => !task.completed);
   const completed = tasks.filter((task) => task.completed);
+  const plannedEffort = pending.reduce((sum, task) => sum + task.effort, 0);
   const toggleTask = (id: number) =>
     setTasks((current) =>
       current.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task)),
@@ -449,7 +473,7 @@ function Home({
           </section>
         )}
 
-        <BudgetCarousel completed={completed.length} />
+        <BudgetCarousel completed={completed.length} budget={budget} used={plannedEffort} />
 
         <section className="tasks-card" aria-labelledby="today-tasks-title">
           <div className="tasks-heading">
@@ -1036,11 +1060,13 @@ function Help({ go }: { go: (screen: Screen) => void }) {
   );
 }
 
-function Settings({ go }: { go: (screen: Screen) => void }) {
+function Settings({ go, budget, setBudget }: {
+  go: (screen: Screen) => void;
+  budget: number;
+  setBudget: React.Dispatch<React.SetStateAction<number>>;}) {
   const [reminders, setReminders] = useState(true);
   const [pause, setPause] = useState(true);
   const [contrast, setContrast] = useState(false);
-  const [budget, setBudget] = useState(12);
   const [largeText, setLargeText] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -1190,9 +1216,10 @@ function SettingToggle({
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("splash");
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const history = useRef<Screen[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [budget, setBudget] = useState(12);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setScreen("login"), 900);
@@ -1201,6 +1228,7 @@ export default function App() {
 
   const go = (next: Screen) => {
     if (next === screen) return;
+    if (next === "create-task") setSelectedId(null);
     history.current.push(screen);
     setScreen(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1354,11 +1382,13 @@ export default function App() {
       </AuthPage>
     );
   if (screen === "home")
-    return <Home go={go} tasks={tasks} setTasks={setTasks} openTask={openTask} />;
+    return (
+      <Home go={go} tasks={tasks} setTasks={setTasks} openTask={openTask} budget={budget} />
+    );
   if (screen === "agenda") return <Agenda go={go} tasks={tasks} openTask={openTask} />;
   if (screen === "routine") return <Routine go={go} />;
   if (screen === "help") return <Help go={go} />;
-  if (screen === "settings") return <Settings go={go} />;
+  if (screen === "settings") return <Settings go={go} budget={budget} setBudget={setBudget} />;
   return (
     <TaskSheet
       screen={screen}
