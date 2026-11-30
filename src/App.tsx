@@ -302,7 +302,7 @@ function BudgetCarousel({
   const slides = [
     {
       tone: "budget",
-      eyebrow: "Seu orçamento de hoje (v2)",
+      eyebrow: "Seu orçamento de hoje",
       title: isOver ? "Seu planejamento passou do orçamento" : "Você ainda tem espaço no seu dia",
       text: `As atividades planejadas estão usando ${used} de ${budget} colheres.`,
     },
