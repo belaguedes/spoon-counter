@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
+function changeFavicon(faviconUrl: string, type = "image/svg+xml") {
+  let favicon = document.querySelector<HTMLLinkElement>(
+    "link[rel~='icon']",
+  );
+
+  if (!favicon) {
+    favicon = document.createElement("link");
+    favicon.rel = "icon";
+    document.head.appendChild(favicon);
+  }
+
+  favicon.type = type;
+  favicon.href = faviconUrl;
+}
+
 type Screen =
   | "splash"
   | "login"
@@ -1307,9 +1322,12 @@ export default function App() {
   const [budget, setBudget] = useState(12);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setScreen("login"), 900);
-    return () => window.clearTimeout(timer);
-  }, []);
+  changeFavicon("/favicon.svg");
+
+  const timer = window.setTimeout(() => setScreen("login"), 900);
+
+  return () => window.clearTimeout(timer);
+}, []);
 
   const go = (next: Screen) => {
     if (next === screen) return;
