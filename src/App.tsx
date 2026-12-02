@@ -367,10 +367,12 @@ function BudgetCarousel({
   const percent = budget > 0 ? Math.min(100, Math.round((used / budget) * 100)) : 0;
   const slides = [
     {
-      tone: "budget",
+      tone: isOver ? "over" : "budget",
       eyebrow: "Seu orçamento de hoje",
       title: isOver ? "Seu planejamento passou do orçamento" : "Você ainda tem espaço no seu dia",
-      text: `As atividades planejadas estão usando ${used} de ${budget} colheres.`,
+      text: isOver
+        ? `As atividades planejadas somam ${used} colheres, ${Math.abs(available)} a mais que as ${budget} do seu orçamento.`
+        : `As atividades planejadas estão usando ${used} de ${budget} colheres.`,
     },
     {
       tone: "pause",
@@ -425,7 +427,7 @@ function BudgetCarousel({
 >
   <span style={{ width: `${percent}%` }} />
 </div>
-<div className="budget-values">
+<div className={`budget-values ${isOver ? "budget-values--over" : ""}`}>
   <span>{used} planejadas</span>
   <span>
     {isOver ? `${Math.abs(available)} acima do orçamento` : `${available} disponíveis`}
@@ -505,6 +507,7 @@ function Home({
   const pending = tasks.filter((task) => !task.completed);
   const completed = tasks.filter((task) => task.completed);
   const plannedEffort = pending.reduce((sum, task) => sum + task.effort, 0);
+  const isOver = plannedEffort > budget;
   const toggleTask = (id: number) =>
     setTasks((current) =>
       current.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task)),
@@ -539,15 +542,30 @@ function Home({
           </section>
         )}
 
+        {isOver && (
+          <section className="budget-alert" role="alert">
+            <span className="budget-alert__icon" aria-hidden="true">
+              !
+            </span>
+            <div>
+              <strong>Orçamento excedido</strong>
+              <p>
+                Suas atividades pendentes somam {plannedEffort} colheres, {plannedEffort - budget} a
+                mais que o orçamento de {budget}. Que tal adiar ou simplificar alguma tarefa?
+              </p>
+            </div>
+          </section>
+        )}
+
         <BudgetCarousel completed={completed.length} budget={budget} used={plannedEffort} />
 
         <section className="tasks-card" aria-labelledby="today-tasks-title">
           <div className="tasks-heading">
             <div>
               <h2 id="today-tasks-title">Atividades de hoje</h2>
-              <p aria-live="polite">
-                {pending.length} atividades · {pending.reduce((sum, task) => sum + task.effort, 0)}{" "}
-                colheres
+              <p aria-live="polite" className={isOver ? "is-over" : ""}>
+                {pending.length} atividades · {plannedEffort} de {budget} colheres
+                {isOver ? " · acima do orçamento" : ""}
               </p>
             </div>
             <button onClick={() => go("create-task")} aria-label="Criar tarefa">

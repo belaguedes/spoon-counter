@@ -466,11 +466,11 @@
   }
 
   .progress span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: #5f70dd;
-  }
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #5f70dd;
+}
 
   .budget-values {
     display: flex;
@@ -2295,5 +2295,135 @@
 
   .carousel-dots button {
     width: 44px;
+  }
+}
+
+
+/* Descrição da nota selecionada no esforço geral */
+.effort-card .selected-scale-description {
+  grid-column: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.effort-card .selected-scale-description strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.effort-card .selected-scale-description p {
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* Descrições das dimensões energéticas */
+.energy-details label {
+  grid-template-columns: 1fr 40px;
+  gap: 10px;
+}
+
+.energy-details label > input {
+  grid-column: 1 / 3;
+  width: 100%;
+}
+
+.dimension-description {
+  grid-column: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.dimension-description > p {
+  font-size: 12px;
+  line-height: 19px;
+  font-weight: 400;
+}
+
+.dimension-description .selected-scale-description {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.dimension-description .selected-scale-description strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dimension-description .selected-scale-description p {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+@layer components {
+  .budget-carousel--over {
+    border-color: #c8503f;
+    background: #fff4f1;
+  }
+
+  .budget-carousel--over::after {
+    border-color: rgb(179 64 47 / 10%);
+  }
+
+  .progress--over {
+    background: #f3d2cb;
+  }
+
+  .progress--over span {
+    background: repeating-linear-gradient(45deg, #b3402f 0 6px, #8f2f21 6px 12px);
+  }
+
+  .budget-values--over span:last-child,
+  .tasks-heading p.is-over {
+    color: #8f2f21;
+    font-weight: 800;
+  }
+
+  .budget-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 32px;
+    padding: 14px 16px;
+    border: 1px solid #c8503f;
+    border-radius: 12px;
+    color: #6b1d12;
+    background: #fff0ec;
+  }
+
+  .budget-alert__icon {
+    display: grid;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: #b3402f;
+    font-size: 14px;
+    font-weight: 900;
+  }
+
+  .budget-alert strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 22px;
+  }
+
+  .budget-alert p {
+    margin-top: 2px;
+    font-size: 14px;
+    line-height: 21px;
   }
 }
