@@ -57,6 +57,57 @@ const initialTasks: Task[] = [
   },
 ];
 
+
+const EFFORT_SCALE = [
+  {
+    value: 1,
+    label: "Muito baixo",
+    description: "A atividade exige muito pouco esforço percebido.",
+  },
+  {
+    value: 2,
+    label: "Baixo",
+    description: "A atividade exige pouco esforço percebido.",
+  },
+  {
+    value: 3,
+    label: "Moderado",
+    description: "A atividade exige um nível intermediário de esforço.",
+  },
+  {
+    value: 4,
+    label: "Alto",
+    description: "A atividade exige bastante esforço percebido.",
+  },
+  {
+    value: 5,
+    label: "Muito alto",
+    description: "A atividade exige um nível muito elevado de esforço percebido.",
+  },
+];
+
+const ENERGY_DIMENSIONS = [
+  {
+    label: "Cognitiva",
+    className: "cognitive",
+    description:
+      "Considere a concentração, a memória, o raciocínio e a tomada de decisões exigidos pela atividade.",
+  },
+  {
+    label: "Sensorial",
+    className: "sensory",
+    description:
+      "Considere o processamento de sons, luzes, cheiros, texturas e outros estímulos presentes na atividade.",
+  },
+  {
+    label: "Social",
+    className: "social",
+    description:
+      "Considere as demandas de interação, comunicação e contato com outras pessoas.",
+  },
+];
+
+
 function SpoonIcon({ light = false, size = 24 }: { light?: boolean; size?: number }) {
   return (
     <img
@@ -552,11 +603,8 @@ function TaskSheet({
   const [energy, setEnergy] = useState<[number, number, number]>(selectedTask?.energy ?? [3, 3, 3]);
   const [details, setDetails] = useState(!isCreate);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const energyInfo = [
-    { label: "Cognitiva", className: "cognitive" },
-    { label: "Sensorial", className: "sensory" },
-    { label: "Social", className: "social" },
-  ];
+  const energyInfo = ENERGY_DIMENSIONS;
+ 
 
   const submit = () => {
     saveTask({
@@ -647,26 +695,41 @@ function TaskSheet({
                     </select>
                   </label>
                 </div>
-                <section className="effort-card">
-                  <div>
-                    <h2>Quanto esforço parece exigir?</h2>
-                    <p>Você pode ajustar isso a qualquer momento.</p>
-                  </div>
-                  <strong>{effort}</strong>
-                  <input
-                    aria-label="Nível de esforço"
-                    type="range"
-                    min="1"
-                    max="5"
-                    value={effort}
-                    onChange={(event) => setEffort(Number(event.target.value))}
-                  />
-                  <div className="range-labels">
-                    <span>1 · Muito baixo</span>
-                    <span>3 · Médio</span>
-                    <span>5 · Muito alto</span>
-                  </div>
-                </section>
+                
+<section className="effort-card">
+  <div>
+    <h2>Quanto esforço parece exigir?</h2>
+    <p>
+      Considere sua percepção geral do esforço necessário
+      para realizar esta atividade.
+    </p>
+  </div>
+
+  <strong>{effort}</strong>
+
+  <input
+    aria-label="Nível de esforço geral"
+    aria-describedby="effort-description"
+    type="range"
+    min="1"
+    max="5"
+    step="1"
+    value={effort}
+    onChange={(event) => setEffort(Number(event.target.value))}
+  />
+
+  <div className="range-labels">
+    <span>1 · Muito baixo</span>
+    <span>3 · Moderado</span>
+    <span>5 · Muito alto</span>
+  </div>
+
+  <div className="selected-scale-description" id="effort-description">
+    <strong>{EFFORT_SCALE[effort - 1].label}</strong>
+    <p>{EFFORT_SCALE[effort - 1].description}</p>
+  </div>
+</section>
+
                 <button
                   className="details-toggle"
                   onClick={() => setDetails(!details)}
@@ -675,34 +738,55 @@ function TaskSheet({
                   <span>Detalhar energias cognitiva, sensorial e social</span>
                   <span>{details ? "⌃" : "⌄"}</span>
                 </button>
-                {details && (
-                  <section className="energy-details">
-                    {energyInfo.map((item, index) => (
-                      <label className={item.className} key={item.label}>
-                        <span>
-                          <i className={`energy-dot ${item.className}`} />
-                          {item.label}
-                        </span>
-                        <strong>{energy[index]}</strong>
-                        <input
-                          aria-label={`Energia ${item.label.toLowerCase()}`}
-                          type="range"
-                          min="1"
-                          max="5"
-                          value={energy[index]}
-                          onChange={(event) =>
-                            setEnergy(
-                              (current) =>
-                                current.map((value, itemIndex) =>
-                                  itemIndex === index ? Number(event.target.value) : value,
-                                ) as [number, number, number],
-                            )
-                          }
-                        />
-                      </label>
-                    ))}
-                  </section>
-                )}
+                
+{details && (
+  <section className="energy-details">
+    {energyInfo.map((item, index) => (
+      <label className={item.className} key={item.label}>
+        <span>
+          <i className={`energy-dot ${item.className}`} />
+          {item.label}
+        </span>
+
+        <strong>{energy[index]}/5</strong>
+
+        <input
+          aria-label={`Esforço ${item.label.toLowerCase()}`}
+          aria-describedby={`${item.className}-description`}
+          type="range"
+          min="1"
+          max="5"
+          step="1"
+          value={energy[index]}
+          onChange={(event) =>
+            setEnergy((current) =>
+              current.map((value, itemIndex) =>
+                itemIndex === index
+                  ? Number(event.target.value)
+                  : value,
+              ) as [number, number, number],
+            )
+          }
+        />
+
+        <div
+          className="dimension-description"
+          id={`${item.className}-description`}
+        >
+          <p>{item.description}</p>
+
+          <div className="selected-scale-description">
+            <strong>{EFFORT_SCALE[energy[index] - 1].label}</strong>
+            <p>
+              {EFFORT_SCALE[energy[index] - 1].description}
+            </p>
+          </div>
+        </div>
+      </label>
+    ))}
+  </section>
+)}
+
               </>
             )}
           </div>
@@ -978,6 +1062,7 @@ function Routine({ go }: { go: (screen: Screen) => void }) {
     </PageShell>
   );
 }
+
 
 function Help({ go }: { go: (screen: Screen) => void }) {
   const [open, setOpen] = useState(0);
