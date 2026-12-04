@@ -39,7 +39,27 @@ type Task = {
   effort: number;
   completed: boolean;
   energy: [number, number, number];
+  detailed: boolean;
 };
+
+type Weights = [number, number, number];
+
+const formatSpoons = (value: number) =>
+  Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ",");
+
+function weightedAverage(values: [number, number, number], weights: Weights) {
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  if (totalWeight === 0) return 0;
+  const total = values.reduce((sum, value, index) => sum + value * weights[index], 0);
+  return total / totalWeight;
+}
+
+// Custo da tarefa no orçamento: média ponderada das dimensões (se ativada
+// e se a tarefa foi detalhada); caso contrário, o esforço geral.
+function taskCost(task: Task, useDimensions: boolean, weights: Weights) {
+  if (!useDimensions || !task.detailed) return task.effort;
+  return Math.round(weightedAverage(task.energy, weights) * 10) / 10;
+}
 
 const A = "/assets";
 const initialTasks: Task[] = [
@@ -51,6 +71,7 @@ const initialTasks: Task[] = [
     effort: 1,
     completed: false,
     energy: [1, 1, 1],
+    detailed: true,
   },
   {
     id: 2,
@@ -60,6 +81,7 @@ const initialTasks: Task[] = [
     effort: 1,
     completed: false,
     energy: [1, 1, 1],
+    detailed: true,
   },
   {
     id: 3,
@@ -69,6 +91,7 @@ const initialTasks: Task[] = [
     effort: 2,
     completed: false,
     energy: [3, 1, 2],
+    detailed: true,
   },
 ];
 
@@ -362,17 +385,17 @@ function BudgetCarousel({
   used: number;
 }) {
   const [slide, setSlide] = useState(0);
-  const available = budget - used; // saldo = orçamento − esforço planejado
+  const available = Math.round((budget - used) * 10) / 10;
   const isOver = available < 0;
   const percent = budget > 0 ? Math.min(100, Math.round((used / budget) * 100)) : 0;
   const slides = [
-    {
-      tone: isOver ? "over" : "budget",
-      eyebrow: "Seu orçamento de hoje",
-      title: isOver ? "Seu planejamento passou do orçamento" : "Você ainda tem espaço no seu dia",
-      text: isOver
-        ? `As atividades planejadas somam ${used} colheres, ${Math.abs(available)} a mais que as ${budget} do seu orçamento.`
-        : `As atividades planejadas estão usando ${used} de ${budget} colheres.`,
+  {
+    tone: isOver ? "over" : "budget",
+    eyebrow: "Seu orçamento de hoje",
+    title: isOver ? "Seu planejamento passou do orçamento" : "Você ainda tem espaço no seu dia",
+    text: isOver
+      ? `As atividades planejadas somam ${formatSpoons(used)} colheres, ${formatSpoons(Math.abs(available))} a mais que as ${budget} do seu orçamento.`
+      : `As atividades planejadas estão usando ${formatSpoons(used)} de ${budget} colheres.`,
     },
     {
       tone: "pause",
@@ -423,14 +446,16 @@ function BudgetCarousel({
   aria-valuemin={0}
   aria-valuemax={budget}
   aria-valuenow={Math.min(used, budget)}
-  aria-valuetext={`${used} de ${budget} colheres planejadas`}
+  aria-valuetext={`${formatSpoons(used)} de ${budget} colheres planejadas`}
 >
   <span style={{ width: `${percent}%` }} />
 </div>
 <div className={`budget-values ${isOver ? "budget-values--over" : ""}`}>
-  <span>{used} planejadas</span>
+  <span>{formatSpoons(used)} planejadas</span>
   <span>
-    {isOver ? `${Math.abs(available)} acima do orçamento` : `${available} disponíveis`}
+    {isOver
+      ? `${formatSpoons(Math.abs(available))} acima do orçamento`
+      : `${formatSpoons(available)} disponíveis`}
   </span>
 </div>
           </>
@@ -462,10 +487,12 @@ function BudgetCarousel({
 
 function TaskRow({
   task,
+  cost,
   onToggle,
   onOpen,
 }: {
   task: Task;
+  cost: number;
   onToggle: () => void;
   onOpen: () => void;
 }) {
@@ -483,7 +510,7 @@ function TaskRow({
         <time>{task.time}</time>
         <strong>{task.name}</strong>
         <span className="effort">
-          {task.effort} <SpoonIcon size={15} />
+          {formatSpoons(cost)} <SpoonIcon size={15} />
         </span>
       </button>
     </div>
@@ -495,19 +522,26 @@ function Home({
   tasks,
   setTasks,
   openTask,
-  budget
+  budget,
+  useDimensions,
+  weights,
 }: {
   go: (screen: Screen) => void;
   tasks: Task[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   openTask: (id: number) => void;
   budget: number;
+  useDimensions: boolean;
+  weights: Weights;
 }) {
   const [showInfo, setShowInfo] = useState(true);
   const pending = tasks.filter((task) => !task.completed);
   const completed = tasks.filter((task) => task.completed);
-  const plannedEffort = pending.reduce((sum, task) => sum + task.effort, 0);
+  const costOf = (task: Task) => taskCost(task, useDimensions, weights);
+  const plannedEffort =
+  Math.round(pending.reduce((sum, task) => sum + costOf(task), 0) * 10) / 10;
   const isOver = plannedEffort > budget;
+  const overBy = Math.round((plannedEffort - budget) * 10) / 10;  
   const toggleTask = (id: number) =>
     setTasks((current) =>
       current.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task)),
@@ -550,9 +584,10 @@ function Home({
             <div>
               <strong>Orçamento excedido</strong>
               <p>
-                Suas atividades pendentes somam {plannedEffort} colheres, {plannedEffort - budget} a
-                mais que o orçamento de {budget}. Que tal adiar ou simplificar alguma tarefa?
+                Suas atividades pendentes somam {formatSpoons(plannedEffort)} colheres,{" "}
+                {formatSpoons(overBy)} a mais que o orçamento de {budget}. Que tal adiar ou simplificar alguma tarefa?
               </p>
+              {pending.length} atividades · {formatSpoons(plannedEffort)} de {budget} colheres
             </div>
           </section>
         )}
@@ -577,6 +612,7 @@ function Home({
               <TaskRow
                 task={task}
                 key={task.id}
+                cost={costOf(task)}
                 onToggle={() => toggleTask(task.id)}
                 onOpen={() => openTask(task.id)}
               />
@@ -601,6 +637,7 @@ function Home({
               <TaskRow
                 task={task}
                 key={task.id}
+                cost={costOf(task)}
                 onToggle={() => toggleTask(task.id)}
                 onOpen={() => openTask(task.id)}
               />
@@ -634,7 +671,7 @@ function TaskSheet({
   const [duration, setDuration] = useState(selectedTask?.duration ?? "20 min");
   const [effort, setEffort] = useState(selectedTask?.effort ?? 3);
   const [energy, setEnergy] = useState<[number, number, number]>(selectedTask?.energy ?? [3, 3, 3]);
-  const [details, setDetails] = useState(!isCreate);
+  const [details, setDetails] = useState(selectedTask?.detailed ?? false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const energyInfo = ENERGY_DIMENSIONS;
  
@@ -647,6 +684,7 @@ function TaskSheet({
       duration,
       effort,
       energy,
+      detailed: details,
       completed: selectedTask?.completed ?? false,
     });
   };
@@ -692,15 +730,19 @@ function TaskSheet({
                   </strong>
                 </section>
                 <section className="energy-summary">
-                  <h2>Detalhamento de energia</h2>
-                  {energyInfo.map((item, index) => (
-                    <div key={item.label}>
-                      <span className={`energy-dot ${item.className}`} />
-                      <span>{item.label}</span>
-                      <strong>{selectedTask.energy[index]}/5</strong>
-                    </div>
-                  ))}
-                </section>
+      <h2>Detalhamento de energia</h2>
+  {selectedTask.detailed ? (
+    energyInfo.map((item, index) => (
+      <div key={item.label}>
+        <span className={`energy-dot ${item.className}`} />
+        <span>{item.label}</span>
+        <strong>{selectedTask.energy[index]}/5</strong>
+      </div>
+    ))
+  ) : (
+    <p>Esta tarefa não foi detalhada por dimensão.</p>
+  )}
+</section>
               </div>
             ) : (
               <>
@@ -1178,10 +1220,17 @@ function Help({ go }: { go: (screen: Screen) => void }) {
   );
 }
 
-function Settings({ go, budget, setBudget }: {
+function Settings({
+  go, budget, setBudget, useDimensions, setUseDimensions, weights, setWeights,
+}: {
   go: (screen: Screen) => void;
   budget: number;
-  setBudget: React.Dispatch<React.SetStateAction<number>>;}) {
+  setBudget: React.Dispatch<React.SetStateAction<number>>;
+  useDimensions: boolean;
+  setUseDimensions: (value: boolean) => void;
+  weights: Weights;
+  setWeights: React.Dispatch<React.SetStateAction<Weights>>;
+}) {
   const [reminders, setReminders] = useState(true);
   const [pause, setPause] = useState(true);
   const [contrast, setContrast] = useState(false);
@@ -1224,30 +1273,59 @@ function Settings({ go, budget, setBudget }: {
           </button>
         </section>
         <section className="settings-group">
-          <h2>Planejamento</h2>
-          <SettingToggle
-            label="Lembretes de tarefas"
-            description="Receber avisos no horário planejado"
-            checked={reminders}
-            setChecked={setReminders}
-          />
-          <SettingToggle
-            label="Sugestões de pausa"
-            description="Mostrar pausas entre atividades"
-            checked={pause}
-            setChecked={setPause}
-          />
-          <button
-            className="setting-link"
-            onClick={() => setBudget((current) => (current >= 16 ? 8 : current + 2))}
-          >
-            <div>
-              <strong>Orçamento diário</strong>
-              <span>{budget} colheres por dia · toque para ajustar</span>
-            </div>
-            <b>›</b>
-          </button>
-        </section>
+  <h2>Planejamento</h2>
+  <SettingToggle
+    label="Lembretes de tarefas"
+    description="Receber avisos no horário planejado"
+    checked={reminders}
+    setChecked={setReminders}
+  />
+  <SettingToggle
+    label="Sugestões de pausa"
+    description="Mostrar pausas entre atividades"
+    checked={pause}
+    setChecked={setPause}
+  />
+  <button
+    className="setting-link"
+    onClick={() => setBudget((current) => (current >= 16 ? 8 : current + 2))}
+  >
+    <div>
+      <strong>Orçamento diário</strong>
+      <span>{budget} colheres por dia · toque para ajustar</span>
+    </div>
+    <b>›</b>
+  </button>
+
+  {/* bloco novo: cálculo ponderado */}
+  <SettingToggle
+    label="Considerar dimensões no cálculo"
+    description="Usar a média ponderada das energias cognitiva, sensorial e social nas tarefas detalhadas"
+    checked={useDimensions}
+    setChecked={setUseDimensions}
+  />
+  {useDimensions &&
+    ENERGY_DIMENSIONS.map((dimension, index) => (
+      <button
+        key={dimension.label}
+        className="setting-link"
+        onClick={() =>
+          setWeights(
+            (current) =>
+              current.map((weight, i) =>
+                i === index ? (weight >= 3 ? 1 : weight + 1) : weight,
+              ) as Weights,
+          )
+        }
+      >
+        <div>
+          <strong>Peso: {dimension.label}</strong>
+          <span>{weights[index]} · toque para ajustar (1 a 3)</span>
+        </div>
+        <b>›</b>
+      </button>
+    ))}
+</section>
         <section className="settings-group">
           <h2>Acessibilidade</h2>
           <SettingToggle
@@ -1338,6 +1416,8 @@ export default function App() {
   const history = useRef<Screen[]>([]);
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [budget, setBudget] = useState(12);
+  const [useDimensions, setUseDimensions] = useState(false);
+  const [weights, setWeights] = useState<Weights>([1, 1, 1]);
 
   useEffect(() => {
   changeFavicon("/favicon.svg");
@@ -1504,12 +1584,25 @@ export default function App() {
     );
   if (screen === "home")
     return (
-      <Home go={go} tasks={tasks} setTasks={setTasks} openTask={openTask} budget={budget} />
+      <Home go={go}
+      tasks={tasks}
+      setTasks={setTasks}
+      openTask={openTask}
+      budget={budget}
+      useDimensions={useDimensions}
+      weights={weights} />
     );
   if (screen === "agenda") return <Agenda go={go} tasks={tasks} openTask={openTask} />;
   if (screen === "routine") return <Routine go={go} />;
   if (screen === "help") return <Help go={go} />;
-  if (screen === "settings") return <Settings go={go} budget={budget} setBudget={setBudget} />;
+  if (screen === "settings") return <Settings 
+      go={go}
+      budget={budget}
+      setBudget={setBudget}
+      useDimensions={useDimensions}
+      setUseDimensions={setUseDimensions}
+      weights={weights}
+      setWeights={setWeights} />;
   return (
     <TaskSheet
       screen={screen}
